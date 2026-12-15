@@ -1,9 +1,9 @@
 {
   "name": "ton-w5-vanity",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "TON Wallet V5R1 (W5) vanity address generator with a terminal TUI, CPU/CUDA GPU search, UQ/EQ formats, RU/EN/ES localization, and automatic wallet saving",
+  "description": "TON Wallet V5R1, V4R2, V3R2 and V3R1 vanity address generator with a terminal TUI, CPU/CUDA GPU search, UQ/EQ formats, RU/EN/ES localization, automatic wallet saving, and expected-time estimates",
   "homepage": "https://github.com/skat111/WalletSearch#readme",
   "repository": {
     "type": "git",
@@ -17,6 +17,9 @@
     "toncoin",
     "ton-wallet",
     "wallet-v5r1",
+    "ton-wallet-v4r2",
+    "ton-wallet-v3r2",
+    "ton-wallet-v3r1",
     "w5",
     "vanity-address",
     "vanity-address-generator",

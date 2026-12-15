@@ -2,7 +2,8 @@ import React from 'react';
 import { Box, Text } from 'ink';
 import { html } from './html.mjs';
 import { COLORS } from './theme.mjs';
-import { formatBigNumber, interpolate } from '../lib/i18n.mjs';
+import { formatBigNumber, formatDuration, interpolate } from '../lib/i18n.mjs';
+import { expectedAttempts, getWalletVersion } from '../lib/w5.mjs';
 
 const LABEL_WIDTH = 15;
 
@@ -29,6 +30,8 @@ function SetupPanel({
 }) {
   const suffix = config.suffix;
   const suffixSelected = focusField === 'suffix';
+  const version = getWalletVersion(config.version);
+  const versionSelected = focusField === 'version';
   const formatSelected = focusField === 'format';
   const caseSelected = focusField === 'case';
   const deviceSelected = focusField === 'device';
@@ -59,6 +62,12 @@ function SetupPanel({
           ${suffixSelected ? html`<Text color=${COLORS.ton}>█</Text>` : null}
         </${FieldRow}>
         <Text color=${COLORS.dim}>  ${strings.setup.suffixHint}</Text>
+
+        <${FieldRow} label=${strings.setup.versionLabel} selected=${versionSelected}>
+          <Text color=${COLORS.dim}>‹ </Text>
+          <Text color=${COLORS.sky} bold=${versionSelected}>${version.label}</Text>
+          <Text color=${COLORS.dim}> ›</Text>
+        </${FieldRow}>
 
         <${FieldRow} label=${strings.setup.formatLabel} selected=${formatSelected}>
           <Text color=${COLORS.dim}>‹ </Text>
@@ -137,17 +146,28 @@ function InfoPanel({
   language,
   config,
   gpuInfo,
+  estimatedRate,
   width,
   compact,
 }) {
   const suffix = config.suffix;
   const prefix = config.bounceable ? 'EQ' : 'UQ';
   const preview = suffix ? `${prefix}••••••••${suffix}` : strings.common.none;
+  const letters = (suffix.match(/[A-Za-z]/g) ?? []).length;
   const space = suffix
-    ? formatBigNumber(64n ** BigInt(suffix.length), language)
+    ? formatBigNumber(expectedAttempts(suffix, config.ignoreCase), language)
     : strings.common.none;
   const spaceLine = suffix
-    ? interpolate(strings.setup.searchSpaceValue, { n: suffix.length, value: space })
+    ? interpolate(
+        config.ignoreCase && letters > 0 ? strings.setup.searchSpaceValueCI : strings.setup.searchSpaceValue,
+        { n: suffix.length, letters, value: space },
+      )
+    : strings.common.none;
+  const estimateSeconds = suffix && Number.isFinite(estimatedRate) && estimatedRate > 0
+    ? Number(expectedAttempts(suffix, config.ignoreCase)) / estimatedRate
+    : null;
+  const estimateLine = Number.isFinite(estimateSeconds)
+    ? `≈ ${formatDuration(estimateSeconds, language, strings)}`
     : strings.common.none;
   const deviceInfo = config.device === 'gpu' && gpuInfo.available
     ? interpolate(strings.setup.infoGpu, { name: gpuInfo.name || strings.setup.deviceGpu })
@@ -163,8 +183,8 @@ function InfoPanel({
       >
         <Text><Text color=${COLORS.muted}>${strings.setup.targetLabel}: </Text><Text color=${COLORS.ton} bold>${preview}</Text></Text>
         <Text><Text color=${COLORS.muted}>${strings.setup.searchSpaceLabel}: </Text><Text color=${COLORS.sky}>${spaceLine}</Text></Text>
+        <Text><Text color=${COLORS.muted}>${strings.setup.estimateLabel}: </Text><Text color=${COLORS.sky}>${estimateLine}</Text></Text>
         <Text color=${COLORS.dim}>${deviceLanguageLine}</Text>
-        <Text color=${COLORS.dim}>${strings.setup.keysLocal}</Text>
       </Box>
     `;
   }
@@ -185,11 +205,14 @@ function InfoPanel({
           <Text color=${COLORS.muted}>${strings.setup.searchSpaceLabel}: </Text>
           <Text color=${COLORS.sky}>${spaceLine}</Text>
         </Text>
+        <Text>
+          <Text color=${COLORS.muted}>${strings.setup.estimateLabel}: </Text>
+          <Text color=${COLORS.sky}>${estimateLine}</Text>
+        </Text>
       </Box>
       <Box marginTop=${1} flexDirection="column">
         <Text color=${COLORS.dim}>${deviceInfo}</Text>
         <Text color=${COLORS.dim}>${languageLine}</Text>
-        <Text color=${COLORS.dim}>${strings.setup.keysLocal}</Text>
       </Box>
     </Box>
   `;
@@ -202,11 +225,12 @@ export function SetupScreen({
   focusField,
   availableThreads,
   gpuInfo,
+  estimatedRate,
   contentWidth,
 }) {
   const wide = contentWidth >= 96;
-  const leftWidth = wide ? Math.floor((contentWidth - 2) * 0.58) : contentWidth;
-  const rightWidth = wide ? contentWidth - leftWidth - 2 : contentWidth;
+  const rightWidth = wide ? Math.max(46, Math.floor((contentWidth - 2) * 0.48)) : contentWidth;
+  const leftWidth = wide ? contentWidth - rightWidth - 2 : contentWidth;
   const footer = [
     strings.setup.footerSelect,
     strings.setup.footerChange,
@@ -234,6 +258,7 @@ export function SetupScreen({
                   language=${language}
                   config=${config}
                   gpuInfo=${gpuInfo}
+                  estimatedRate=${estimatedRate}
                   width=${rightWidth}
                   compact=${false}
                 />
@@ -257,6 +282,7 @@ export function SetupScreen({
                   language=${language}
                   config=${config}
                   gpuInfo=${gpuInfo}
+                  estimatedRate=${estimatedRate}
                   width=${contentWidth}
                   compact=${true}
                 />

@@ -1,6 +1,8 @@
 node_modules/
 .npm-cache/
 w5-wallet-*.txt
+ton-wallet-*.txt
+.walletsearch-rates.json
 *.log
 .DS_Store
 Thumbs.db

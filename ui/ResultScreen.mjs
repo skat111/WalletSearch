@@ -23,7 +23,10 @@ export function ResultScreen({ strings, result, contentWidth }) {
         borderColor=${COLORS.ton}
         paddingX=${1}
       >
-        <Text bold color=${COLORS.sky}>✔ ${strings.result.title}</Text>
+        <Box>
+          <Text bold color=${COLORS.sky}>✔ ${strings.result.title}</Text>
+          <Text color=${COLORS.dim}>  ${result.walletVersionLabel}</Text>
+        </Box>
 
         <Box marginTop=${1} flexDirection="column">
           <Box>

@@ -44,7 +44,7 @@ function centerPad(offset, contentWidth, lineWidth) {
  * The header is printed once, outside Ink. Ink only redraws the live area below
  * it, which keeps the large banner stable and makes the search screen calmer.
  */
-export function renderBannerHeader(strings, columns = 100) {
+export function renderBannerHeader(columns = 100) {
   const safeColumns = Number.isFinite(columns) && columns > 0 ? columns : 100;
   const contentWidth = contentWidthFor({ columns: safeColumns });
   const available = Math.max(0, safeColumns - 4);
@@ -57,13 +57,9 @@ export function renderBannerHeader(strings, columns = 100) {
   const coloredLines = gradient(GRADIENT).multiline(plainBanner).split('\n');
   const bannerLines = coloredLines.map((line) => `${' '.repeat(bannerPad)}${line}`);
 
-  const subtitle = `◆ ${strings.meta.subtitle}`;
-  const subtitlePad = centerPad(offset, contentWidth, subtitle.length);
-  const subtitleLine = `${' '.repeat(subtitlePad)}${colorHex(COLORS.sky, '◆')} ${colorHex(COLORS.muted, strings.meta.subtitle)}`;
-
   const dividerLength = Math.min(contentWidth, 100);
   const dividerPad = centerPad(offset, contentWidth, dividerLength);
   const dividerLine = `${' '.repeat(dividerPad)}${colorHex(COLORS.border, '─'.repeat(dividerLength))}`;
 
-  return `${[...bannerLines, subtitleLine, dividerLine, ''].join('\n')}\n`;
+  return `${[...bannerLines, dividerLine, ''].join('\n')}\n`;
 }

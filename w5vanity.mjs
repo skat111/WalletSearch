@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import readline from 'node:readline/promises';
+import { expectedAttempts, getWalletVersion } from './lib/w5.mjs';
 
 const CODE_HASH = Buffer.from(
   '20834b7b72b112147e1b2fb457b84e74d1a30f04f737d4f62a668e9552d2b72f',
@@ -76,6 +77,7 @@ function formatDuration(seconds) {
 async function workerMain() {
   const sodium = (await import('sodium-native')).default;
   const { suffix, ignoreCase, bounceable, counterBuffer, stopBuffer } = workerData;
+  const version = getWalletVersion(workerData.walletVersion);
   const counter = new BigUint64Array(counterBuffer);
   const stop = new Int32Array(stopBuffer);
   const suffixBytes = Buffer.from(suffix, 'ascii');
@@ -88,16 +90,35 @@ async function workerMain() {
   const addressHash = Buffer.alloc(32);
   const address = Buffer.alloc(36);
 
-  // 43-байтовое представление data cell: 2 байта дескриптора + 41 байт данных.
-  const dataRepr = Buffer.alloc(43);
-  dataRepr[0] = 0; // 0 ссылок
-  dataRepr[1] = 0x51; // ceil(322/8) + floor(322/8) = 41 + 40
-  dataRepr[2] = 0x80; // is_signature_allowed = 1
-  dataRepr[6] = (WALLET_ID >>> 25) & 0x7f;
-  dataRepr[7] = (WALLET_ID >>> 17) & 0xff;
-  dataRepr[8] = (WALLET_ID >>> 9) & 0xff;
-  dataRepr[9] = (WALLET_ID >>> 1) & 0xff;
-  const walletIdLastBit = (WALLET_ID & 1) << 7;
+  // Представление data cell для выбранной версии кошелька.
+  // V5: флаг подписи + seqno + wallet id + public key + бит расширений.
+  // V4: seqno + wallet id + public key + пустой plugins.
+  // V3: seqno + wallet id + public key.
+  let dataRepr;
+  let walletIdLastBit = 0;
+  if (version.kind === 'v5') {
+    const walletId = version.walletId;
+    dataRepr = Buffer.alloc(43);
+    dataRepr[0] = 0; // 0 ссылок
+    dataRepr[1] = 0x51; // ceil(322/8) + floor(322/8) = 41 + 40
+    dataRepr[2] = 0x80; // is_signature_allowed = 1
+    dataRepr[6] = (walletId >>> 25) & 0x7f;
+    dataRepr[7] = (walletId >>> 17) & 0xff;
+    dataRepr[8] = (walletId >>> 9) & 0xff;
+    dataRepr[9] = (walletId >>> 1) & 0xff;
+    walletIdLastBit = (walletId & 1) << 7;
+  } else {
+    const isV4 = version.kind === 'v4';
+    const walletId = version.walletId;
+    dataRepr = Buffer.alloc(isV4 ? 43 : 42);
+    dataRepr[0] = 0;
+    dataRepr[1] = isV4 ? 0x51 : 0x50;
+    dataRepr[6] = (walletId >>> 24) & 0xff;
+    dataRepr[7] = (walletId >>> 16) & 0xff;
+    dataRepr[8] = (walletId >>> 8) & 0xff;
+    dataRepr[9] = walletId & 0xff;
+    if (isV4) dataRepr[42] = 0x40; // empty plugins bit + completion tag
+  }
 
   // 71-байтовое представление StateInit с двумя ссылками (code, data).
   const initRepr = Buffer.alloc(71);
@@ -105,10 +126,10 @@ async function workerMain() {
   initRepr[1] = 1; // ceil(5/8) + floor(5/8) = 1
   initRepr[2] = 0x34; // 00110 + completion tag 100
   initRepr[3] = 0;
-  initRepr[4] = CODE_DEPTH;
+  initRepr[4] = version.codeDepth;
   initRepr[5] = 0; // depth of data cell
   initRepr[6] = 0;
-  CODE_HASH.copy(initRepr, 7);
+  version.codeHash.copy(initRepr, 7);
 
   const tag = bounceable ? 0x11 : 0x51;
   const compareSuffix = ignoreCase
@@ -123,12 +144,16 @@ async function workerMain() {
       sodium.randombytes_buf(seed);
       sodium.crypto_sign_seed_keypair(publicKey, secretKey, seed);
 
-      // Вставляем публичный ключ в data cell, начиная с бита 65.
-      dataRepr[10] = walletIdLastBit | (publicKey[0] >>> 1);
-      for (let i = 1; i < 32; i++) {
-        dataRepr[10 + i] = ((publicKey[i - 1] & 1) << 7) | (publicKey[i] >>> 1);
+      if (version.kind === 'v5') {
+        // Вставляем публичный ключ в data cell, начиная с бита 65.
+        dataRepr[10] = walletIdLastBit | (publicKey[0] >>> 1);
+        for (let i = 1; i < 32; i++) {
+          dataRepr[10 + i] = ((publicKey[i - 1] & 1) << 7) | (publicKey[i] >>> 1);
+        }
+        dataRepr[42] = 0x20 | ((publicKey[31] & 1) << 7); // completion tag
+      } else {
+        publicKey.copy(dataRepr, 10);
       }
-      dataRepr[42] = 0x20 | ((publicKey[31] & 1) << 7); // completion tag
 
       sodium.crypto_hash_sha256(dataHash, dataRepr);
       dataHash.copy(initRepr, 39);
@@ -371,7 +396,7 @@ async function main() {
   }
 
   const formatName = bounceable ? 'EQ (bounceable)' : 'UQ (non-bounceable)';
-  const expected = 64n ** BigInt(suffix.length);
+  const expected = expectedAttempts(suffix, ignoreCase);
   if (!json) {
     console.log(
       `Ищем суффикс '${suffix}' (регистр ${ignoreCase ? 'не учитывается' : 'учитывается'}, формат ${formatName}), потоков: ${threads}`,

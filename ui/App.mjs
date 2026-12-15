@@ -4,9 +4,12 @@ import { MinerSession } from '../lib/miner.mjs';
 import {
   ALPHABET,
   buildFoundResult,
+  cycleWalletVersion,
+  normalizeWalletVersion,
   validateSuffix,
   writeWalletFile,
 } from '../lib/w5.mjs';
+import { estimateRate, loadRateCache, saveRate } from '../lib/rates.mjs';
 import { interpolate } from '../lib/i18n.mjs';
 import { SetupScreen } from './SetupScreen.mjs';
 import { SearchScreen } from './SearchScreen.mjs';
@@ -37,6 +40,7 @@ export function App({
   const [config, setConfig] = useState(() => {
     const base = {
       suffix: '',
+      version: normalizeWalletVersion(initialConfig?.version),
       bounceable: false,
       ignoreCase: false,
       device: gpu.available ? 'gpu' : 'cpu',
@@ -45,13 +49,16 @@ export function App({
     };
     if (!gpu.available) base.device = 'cpu';
     base.threads = Math.min(maxThreads, Math.max(1, Number(base.threads) || maxThreads));
+    base.version = normalizeWalletVersion(base.version);
     return base;
   });
   const [focusField, setFocusField] = useState('suffix');
   const [progress, setProgress] = useState(null);
   const [result, setResult] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [rateCache, setRateCache] = useState(() => loadRateCache());
   const sessionRef = useRef(null);
+  const lastProgressRef = useRef(null);
 
   const contentWidth = contentWidthFor(size);
 
@@ -69,6 +76,13 @@ export function App({
       session.stop();
     }
   }, []);
+
+  function rememberRate(session, value) {
+    if (!session?.config) return;
+    const rate = Number(value?.rate);
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    setRateCache(saveRate(session.config, rate));
+  }
 
   function describeError(error) {
     if (!error) return strings.errors.unknown;
@@ -128,6 +142,7 @@ export function App({
       return;
     }
 
+    lastProgressRef.current = null;
     const session = sessionFactory
       ? sessionFactory(cfg, { gpuInfo: gpu })
       : new MinerSession(cfg, { gpuInfo: gpu });
@@ -139,11 +154,19 @@ export function App({
 
     session.on('progress', (value) => {
       if (sessionRef.current !== session) return;
+      lastProgressRef.current = value;
       setProgress(value);
     });
 
     session.on('found', (candidate) => {
       if (sessionRef.current !== session) return;
+      const lastProgress = lastProgressRef.current;
+      if (lastProgress?.rate > 0) {
+        rememberRate(session, lastProgress);
+      } else if (Number(candidate.elapsedSeconds) > 0 && Number(candidate.checked) > 0) {
+        rememberRate(session, { rate: Number(candidate.checked) / Number(candidate.elapsedSeconds) });
+      }
+      lastProgressRef.current = null;
       sessionRef.current = null;
       session.removeAllListeners();
       try {
@@ -168,6 +191,7 @@ export function App({
 
     session.on('error', (error) => {
       if (sessionRef.current !== session) return;
+      lastProgressRef.current = null;
       sessionRef.current = null;
       session.removeAllListeners();
       setProgress(null);
@@ -180,6 +204,7 @@ export function App({
       session.start();
     } catch (error) {
       if (sessionRef.current === session) sessionRef.current = null;
+      lastProgressRef.current = null;
       session.removeAllListeners();
       try {
         session.stop();
@@ -196,6 +221,8 @@ export function App({
   function stopSearch() {
     const session = sessionRef.current;
     if (!session) return;
+    rememberRate(session, lastProgressRef.current);
+    lastProgressRef.current = null;
     sessionRef.current = null;
     session.removeAllListeners();
     session.stop();
@@ -208,6 +235,8 @@ export function App({
   function quitApp() {
     const session = sessionRef.current;
     if (session) {
+      rememberRate(session, lastProgressRef.current);
+      lastProgressRef.current = null;
       sessionRef.current = null;
       session.removeAllListeners();
       session.stop();
@@ -239,6 +268,7 @@ export function App({
   }
 
   function newSearch() {
+    lastProgressRef.current = null;
     setResult(null);
     setProgress(null);
     setNotice(null);
@@ -304,6 +334,17 @@ export function App({
           ...current,
           suffix: `${current.suffix}${allowed.join('')}`.slice(0, 48),
         }));
+        return;
+      }
+
+      if (focusField === 'version') {
+        if (key.leftArrow || key.rightArrow || input === ' ') {
+          const delta = key.leftArrow ? -1 : 1;
+          setConfig((current) => ({
+            ...current,
+            version: cycleWalletVersion(current.version, delta),
+          }));
+        }
         return;
       }
 
@@ -384,6 +425,7 @@ export function App({
       ? COLORS.sky
       : COLORS.sky;
   const noticeIcon = notice?.type === 'error' ? '✖' : notice?.type === 'success' ? '✔' : '◆';
+  const estimatedRate = estimateRate(config, rateCache);
 
   return html`
     <Box flexDirection="column" alignItems="center" width=${size.columns} paddingX=${2}>
@@ -403,6 +445,7 @@ export function App({
               focusField=${focusField}
               availableThreads=${maxThreads}
               gpuInfo=${gpu}
+              estimatedRate=${estimatedRate}
               contentWidth=${contentWidth}
             />
           `

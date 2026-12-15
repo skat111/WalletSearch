@@ -52,7 +52,7 @@ function parseArgs(args) {
 
 function printHelp(strings, version) {
   const lines = [
-    `WALLET SEARCH — TON W5 Vanity v${version}`,
+    `WALLET SEARCH v${version}`,
     strings.help.description,
     '',
     strings.help.usage,
@@ -101,7 +101,7 @@ async function main() {
   }
 
   if (args.version) {
-    process.stdout.write(`WALLET SEARCH — TON W5 Vanity v${pkg.version}\n`);
+    process.stdout.write(`WALLET SEARCH v${pkg.version}\n`);
     process.exitCode = 0;
     return;
   }
@@ -112,7 +112,7 @@ async function main() {
     return;
   }
 
-  process.stdout.write(renderBannerHeader(strings, process.stdout.columns));
+  process.stdout.write(renderBannerHeader(process.stdout.columns));
 
   const gpuInfo = getGpuInfo();
   const availableThreads = Math.max(1, os.availableParallelism());

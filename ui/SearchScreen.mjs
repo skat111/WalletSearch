@@ -9,6 +9,7 @@ import {
 import { COLORS } from './theme.mjs';
 import { useTick } from './hooks.mjs';
 import { html } from './html.mjs';
+import { getWalletVersion } from '../lib/w5.mjs';
 
 function StatLine({ label, value, valueColor = COLORS.text }) {
   return html`
@@ -36,6 +37,7 @@ function StatusPanel({
     suffix: config.suffix,
   });
   const formatLabel = config.bounceable ? strings.setup.formatEq : strings.setup.formatUq;
+  const versionLabel = getWalletVersion(config.version).label;
   const deviceName = config.device === 'gpu'
     ? (gpuInfo.name || strings.search.gpuMode)
     : strings.search.cpuMode;
@@ -81,6 +83,10 @@ function StatusPanel({
           <Text color=${COLORS.text}>${formatLabel}</Text>
         </Text>
         <Text>
+          <Text color=${COLORS.muted}>${strings.search.versionLabel}: </Text>
+          <Text color=${COLORS.text}>${versionLabel}</Text>
+        </Text>
+        <Text>
           <Text color=${COLORS.muted}>${strings.search.deviceLabel}: </Text>
           <Text color=${COLORS.text}>${deviceLine}</Text>
         </Text>
@@ -102,7 +108,7 @@ function StatsPanel({ strings, language, progress, width, bare }) {
     ? `${formatNumber(Math.round(rate), language)} ${strings.common.perSecond}`
     : strings.common.warmingUp;
   const eta = Number.isFinite(etaSeconds)
-    ? formatDuration(etaSeconds, language, strings)
+    ? `≈ ${formatDuration(etaSeconds, language, strings)}`
     : strings.common.none;
 
   return html`

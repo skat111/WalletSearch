@@ -1,6 +1,7 @@
 export function getSetupFields(config) {
   return [
     'suffix',
+    'version',
     'format',
     'case',
     'device',
