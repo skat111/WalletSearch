@@ -163,8 +163,6 @@ export function App({
       const lastProgress = lastProgressRef.current;
       if (lastProgress?.rate > 0) {
         rememberRate(session, lastProgress);
-      } else if (Number(candidate.elapsedSeconds) > 0 && Number(candidate.checked) > 0) {
-        rememberRate(session, { rate: Number(candidate.checked) / Number(candidate.elapsedSeconds) });
       }
       lastProgressRef.current = null;
       sessionRef.current = null;
