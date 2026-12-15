@@ -24,7 +24,7 @@ export function ResultScreen({ strings, result, contentWidth }) {
         paddingX=${1}
       >
         <Box>
-          <Text bold color=${COLORS.sky}>✔ ${strings.result.title}</Text>
+          <Text bold color=${COLORS.sky}>✓ ${strings.result.title}</Text>
           <Text color=${COLORS.dim}>  ${result.walletVersionLabel}</Text>
         </Box>
 

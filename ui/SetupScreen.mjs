@@ -41,6 +41,8 @@ function SetupPanel({
   const barWidth = 12;
   const filled = Math.round((config.threads / availableThreads) * barWidth);
 
+  // Keep glyphs in this row width-1: Ink measures some play/check symbols as
+  // two columns while the terminal renders them as one, shifting the borders.
   return html`
     <Box
       flexDirection="column"
@@ -128,7 +130,7 @@ function SetupPanel({
           color=${startReady ? COLORS.black : COLORS.dim}
           bold
         >
-          ${' ▶ '}${strings.setup.startButton}${' '}
+          ${' ▸ '}${strings.setup.startButton}${' '}
         </Text>
       </Box>
     </Box>

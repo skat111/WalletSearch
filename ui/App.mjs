@@ -424,7 +424,8 @@ export function App({
     : notice?.type === 'success'
       ? COLORS.sky
       : COLORS.sky;
-  const noticeIcon = notice?.type === 'error' ? '✖' : notice?.type === 'success' ? '✔' : '◆';
+  // Width-1 status glyphs keep the notice row aligned in the terminal.
+  const noticeIcon = notice?.type === 'error' ? '×' : notice?.type === 'success' ? '✓' : '◆';
   const estimatedRate = estimateRate(config, rateCache);
 
   return html`
